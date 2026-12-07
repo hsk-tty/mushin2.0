@@ -142,19 +142,19 @@
   ],
   "cvPdf": "pdfs/CV4_0.pdf",
   "projects": [
-    {"name": "jadid-halghe", "href": "https://github.com/RAGNAROS-HS/Jadid_Halghe", "desc": "Reinforcement-learning agents for an agar.io clone.", "state": "active"},
-    {"name": "simurgh", "href": "https://github.com/RAGNAROS-HS/Simurgh", "desc": "Chess impossibility recognition with a ResNet-20.", "state": "complete"},
-    {"name": "mushin", "href": "https://github.com/RAGNAROS-HS/mushin2.0", "desc": "This very website: static files, Python, GitHub Pages.", "state": "active"},
-    {"name": "zamin", "href": "https://github.com/RAGNAROS-HS/Zamin", "desc": "ML algorithms written from scratch.", "state": "active"},
-    {"name": "tosach", "href": "https://github.com/RAGNAROS-HS/Tosach", "desc": "Scene text recognition with a CRNN.", "state": "limbo"},
-    {"name": "himantes", "href": "https://github.com/RAGNAROS-HS/Himantes", "desc": "Pokémon type classifier and generator.", "state": "abandoned"},
+    {"name": "jadid-halghe", "href": "https://github.com/hsk-tty/Jadid_Halghe", "desc": "Reinforcement-learning agents for an agar.io clone.", "state": "active"},
+    {"name": "simurgh", "href": "https://github.com/hsk-tty/Simurgh", "desc": "Chess impossibility recognition with a ResNet-20.", "state": "complete"},
+    {"name": "mushin", "href": "https://github.com/hsk-tty/mushin2.0", "desc": "This very website: static files, Python, GitHub Pages.", "state": "active"},
+    {"name": "zamin", "href": "https://github.com/hsk-tty/Zamin", "desc": "ML algorithms written from scratch.", "state": "active"},
+    {"name": "tosach", "href": "https://github.com/hsk-tty/Tosach", "desc": "Scene text recognition with a CRNN.", "state": "limbo"},
+    {"name": "himantes", "href": "https://github.com/hsk-tty/Himantes", "desc": "Pokémon type classifier and generator.", "state": "abandoned"},
     {"name": "goswin", "href": "", "desc": "n8n workflow automation, kept off GitHub on purpose.", "state": "active"},
-    {"name": "stumberg", "href": "https://github.com/RAGNAROS-HS/Stumberg", "desc": "Agentic AI assistant with tool use and RAG.", "state": "discontinued"},
+    {"name": "stumberg", "href": "https://github.com/hsk-tty/Stumberg", "desc": "Agentic AI assistant with tool use and RAG.", "state": "discontinued"},
     {"name": "bachelor-thesis", "href": "pdfs/Thesis_Hugo_SK.pdf", "desc": "Detecting collapsed buildings with UNET++.", "state": "complete"}
   ],
   "writingShown": 3,
   "links": [
-    {"label": "github(1)", "href": "https://github.com/RAGNAROS-HS"},
+    {"label": "github(1)", "href": "https://github.com/hsk-tty"},
     {"label": "linkedin(1)", "href": "https://www.linkedin.com/in/hugo-sokolowski-katzer-715577248/"},
     {"label": "mail(1)", "href": "mailto:hugo.s.katzer@gmail.com"},
     {"label": "cv.pdf", "href": "pdfs/CV4_0.pdf"}
