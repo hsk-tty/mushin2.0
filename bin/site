@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
-# bin/site: write, preview, publish and deploy hugokatzer.tech.
+# bin/site: write, preview, publish and deploy hugo-sk.com.
 #
 #   bin/site new "Title" [tag ...]   start a draft in drafts/ (git-ignored) and open it
 #   bin/site preview                 localhost:3000 with drafts, rebuilt on every save
-#   bin/site publish [drafts/x.md]   date it today, move it to posts/, commit, push, deploy
-#   bin/site deploy [sha]            wait for CI, then run that build on the VPS and check it's live
-#   bin/site rollback                go back to the previous deploy (run again to undo)
+#   bin/site publish [drafts/x.md]   date it today, move it to posts/, commit, push, check it's live
+#   bin/site deploy                  wait for GitHub Pages to deploy main and check it's live
+#   bin/site rollback                revert HEAD on main and deploy (run again to undo)
 #   bin/site status                  what's local, pushed, built and live
 #
-# Settings can be overridden from the environment, e.g. HOST=otherbox bin/site deploy.
+# Settings can be overridden from the environment, e.g. PORT=4000 bin/site preview.
 set -euo pipefail
 
-HOST=${HOST:-websitevps}                    # ssh alias of the VPS (~/.ssh/config)
-DIR=${DIR:-mushin2.0}                       # the site's compose folder on the VPS, under ~
-URL=${URL:-https://www.hugokatzer.tech}
-WORKFLOW=${WORKFLOW:-deploy.yml}            # .github/workflows/ file that builds the image
+URL=${URL:-https://hugo-sk.com}
+WORKFLOW=${WORKFLOW:-deploy.yml}            # .github/workflows/ file that deploys to GitHub Pages
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
@@ -61,11 +59,10 @@ cmd_new() {
 # --------------------------------------------------------------- preview
 
 cmd_preview() {
-  need docker
+  local port=${PORT:-3000}
   python3 bin/build.py --drafts          # fail now rather than on an empty page
-  docker compose up -d >/dev/null        # compose.override.yaml mounts dist/ into nginx
-  say "preview on http://localhost:3000 (drafts included); rebuilds on save, ctrl-c to stop"
-  exec python3 bin/build.py --drafts --watch
+  say "preview on http://localhost:$port (drafts included); rebuilds on save, ctrl-c to stop"
+  exec python3 bin/build.py --drafts --watch --serve
 }
 
 # --------------------------------------------------------------- publish
@@ -111,9 +108,9 @@ cmd_publish() {
 
 wait_for_ci() {
   local sha=$1 id=""
-  say "waiting for CI to build ${sha:0:7}"
+  say "waiting for GitHub Pages to deploy ${sha:0:7}"
   for _ in $(seq 1 30); do
-    id=$(gh run list --workflow "$WORKFLOW" --commit "$sha" --event push --limit 1 \
+    id=$(gh run list --workflow "$WORKFLOW" --commit "$sha" --limit 1 \
            --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
     [ -n "$id" ] && break
     sleep 4
@@ -121,27 +118,13 @@ wait_for_ci() {
   [ -n "$id" ] || die "no CI run for ${sha:0:7} after 2 minutes; see: gh run list"
   gh run watch "$id" --exit-status --interval 10 >/dev/null \
     || die "CI failed for ${sha:0:7}; see: gh run view $id --log-failed"
-  say "image built"
-}
-
-ship() {
-  local sha=$1
-  say "deploying ${sha:0:7} to $HOST"
-  scp -q compose.prod.yaml "$HOST:$DIR/compose.yaml"
-  # pull, then up: the container is only recreated once the new image is on
-  # disk, so the site is down for about a second, not for the whole pull.
-  ssh "$HOST" "set -e; cd '$DIR'
-    printf 'TAG=%s\n' '$sha' > .env
-    docker compose pull -q
-    docker compose up -d --remove-orphans
-    printf '%s %s\n' \"\$(date -u +%FT%TZ)\" '$sha' >> deploys.log
-    docker image prune -f >/dev/null"
+  say "deployed to GitHub Pages"
 }
 
 verify() {
   local sha=$1 page=${2:-$URL/} live=""
-  for _ in $(seq 1 15); do
-    live=$(curl -fsS --max-time 5 "$URL/version.txt" 2>/dev/null || true)
+  for _ in $(seq 1 30); do
+    live=$(curl -fsS --max-time 5 "$URL/version.txt?t=$(date +%s)" 2>/dev/null || true)
     if [ "$live" = "$sha" ]; then
       say "live: $page"
       return 0
@@ -152,27 +135,29 @@ verify() {
 }
 
 cmd_deploy() {
-  need git; need gh; need ssh; need scp; need curl
+  need git; need gh; need curl
   local sha=${1:-} page=${2:-}
   git fetch -q origin main
   if [ -z "$sha" ]; then sha=$(git rev-parse origin/main); fi
   sha=$(git rev-parse -q --verify "$sha^{commit}") || die "unknown commit: $1"
-  git merge-base --is-ancestor "$sha" origin/main \
-    || die "${sha:0:7} isn't on origin/main, so CI never built an image for it"
+  [ "$sha" = "$(git rev-parse origin/main)" ] \
+    || die "${sha:0:7} isn't the tip of origin/main (push first; GitHub Pages deploys origin/main)"
   wait_for_ci "$sha"
-  ship "$sha"
   verify "$sha" "$page"
 }
 
 cmd_rollback() {
-  need ssh; need scp; need curl
-  local log prev
-  log=$(ssh "$HOST" "tail -n 2 '$DIR/deploys.log' 2>/dev/null" || true)
-  [ "$(printf '%s\n' "$log" | grep -c .)" -ge 2 ] || die "nothing to roll back to: deploys.log has fewer than 2 entries"
-  prev=$(printf '%s\n' "$log" | head -n 1 | cut -d' ' -f2)
-  say "rolling back to ${prev:0:7}"
-  ship "$prev"
-  verify "$prev"
+  need git; need gh; need curl
+  local branch; branch=$(git symbolic-ref --short -q HEAD || echo detached)
+  [ "$branch" = main ] || die "rollback from main (you're on $branch)"
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit or stash your other changes first"
+  git fetch -q origin main
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
+    || die "local main differs from origin/main; pull or push first"
+  say "reverting $(git rev-parse --short HEAD)"
+  git revert --no-edit HEAD
+  git push -q origin main || die "push failed; the revert is committed locally. Fix it, then: git push && bin/site deploy"
+  cmd_deploy "$(git rev-parse HEAD)"
 }
 
 # ---------------------------------------------------------------- status
@@ -182,7 +167,7 @@ cmd_status() {
   local ci live
   ci=$(gh run list --workflow "$WORKFLOW" --branch main --limit 1 --json headSha,status,conclusion \
          --jq '.[0] | "\(.headSha[0:7]) \(.status) \(.conclusion)"' 2>/dev/null || echo '?')
-  live=$(curl -fsS --max-time 5 "$URL/version.txt" 2>/dev/null | cut -c1-7 || true)
+  live=$(curl -fsS --max-time 5 "$URL/version.txt?t=$(date +%s)" 2>/dev/null | cut -c1-7 || true)
   printf 'local   %s on %s\n' "$(git rev-parse --short HEAD)" "$(git symbolic-ref --short -q HEAD || echo detached)"
   printf 'origin  %s main\n' "$(git rev-parse --short origin/main)"
   printf 'ci      %s\n' "${ci:-?}"

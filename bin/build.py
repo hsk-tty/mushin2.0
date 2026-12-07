@@ -16,8 +16,9 @@ Writes  dist/
 Usage   python3 bin/build.py              build once
         python3 bin/build.py --drafts     include drafts/ (local preview)
         python3 bin/build.py --watch      rebuild whenever a source file changes
+        python3 bin/build.py --serve      serve dist/ on http://localhost:3000
 
-Standard library only, so it runs anywhere and the Docker build needs no
+Standard library only, so it runs anywhere — locally and in CI — with no
 pip install. Bad input (a malformed date, an unknown front matter field)
 fails the build instead of silently going live.
 """
@@ -25,11 +26,13 @@ fails the build instead of silently going live.
 import base64
 import hashlib
 import html
+import http.server
 import json
 import os
 import re
 import shutil
 import sys
+import threading
 import time
 import traceback
 from datetime import date, datetime, timezone
@@ -43,7 +46,7 @@ DRAFTS = ROOT / "drafts"
 DIST = ROOT / "dist"
 STAGE = ROOT / ".dist-stage"   # a build renders here first; dist/ only changes if it succeeds
 OUT = STAGE
-SITE_URL = "https://www.hugokatzer.tech"
+SITE_URL = "https://hugo-sk.com"
 
 STATIC_FILES = ("styles.css", "app.js")
 STATIC_DIRS = ("fonts", "pdfs")
@@ -526,7 +529,7 @@ def build_meta(posts):
 # ----------------------------------------------------------------------- main
 
 def clean_dist():
-    """Empty dist/ but keep the directory: the dev container bind-mounts it."""
+    """Empty dist/ but keep the directory: the preview server serves from it."""
     DIST.mkdir(exist_ok=True)
     for child in DIST.iterdir():
         if child.is_dir() and not child.is_symlink():
@@ -566,6 +569,36 @@ def build(include_drafts=False):
     print(f"site: {plural(len(posts) - drafts, 'post')}{extra} → dist/ (v={s.v})")
 
 
+class PreviewHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(DIST), **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def send_error(self, code, message=None, explain=None):
+        page = DIST / "404.html"
+        if code == 404 and page.is_file():
+            body = page.read_bytes()
+            self.send_response(404)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
+        super().send_error(code, message, explain)
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+class PreviewServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 def snapshot():
     stamps = {}
     for w in WATCHED:
@@ -576,7 +609,7 @@ def snapshot():
     return stamps
 
 
-def watch(include_drafts):
+def watch(include_drafts, server=None):
     print("watching for changes; ctrl-c to stop")
     me = Path(__file__).resolve()
     started = me.stat().st_mtime
@@ -590,6 +623,8 @@ def watch(include_drafts):
         if changed:
             # build.py itself changed: restart, so the new code is what runs.
             print("bin/build.py changed; restarting the watcher")
+            if server is not None:
+                server.server_close()
             os.execv(sys.executable, [sys.executable, str(me)] + sys.argv[1:])
         now = snapshot()
         if now != last:
@@ -606,16 +641,37 @@ def watch(include_drafts):
 
 def main(argv):
     sys.stdout.reconfigure(line_buffering=True)   # show progress at once, even when piped
-    unknown = set(argv) - {"--drafts", "--watch"}
+    unknown = set(argv) - {"--drafts", "--watch", "--serve"}
     if unknown:
         sys.exit(f"build: unknown option(s) {' '.join(sorted(unknown))}; see the docstring")
+    include_drafts = "--drafts" in argv
+    server = None
+    if "--serve" in argv:
+        port = int(os.environ.get("PORT", "3000"))
+        if "--watch" not in argv:
+            build(include_drafts)
+        server = PreviewServer(("127.0.0.1", port), PreviewHandler)
+        if "--watch" not in argv:
+            print(f"serving dist/ on http://localhost:{port}; ctrl-c to stop")
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                print()
+            finally:
+                server.server_close()
+            return
+        threading.Thread(target=server.serve_forever, daemon=True).start()
     if "--watch" in argv:
         try:
-            watch("--drafts" in argv)
+            watch(include_drafts, server)
         except KeyboardInterrupt:
             print()
+        finally:
+            if server is not None:
+                server.shutdown()
+                server.server_close()
         return
-    build("--drafts" in argv)
+    build(include_drafts)
 
 
 if __name__ == "__main__":

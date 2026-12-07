@@ -11,26 +11,25 @@ bin/site publish                                           # commit, push, deplo
 - **`new`** writes `drafts/why-i-broke-my-lvm-on-purpose.md`. `drafts/` is
   git-ignored, so nothing you write there reaches the public repo until you
   publish it. (It also means a draft lives only on this machine.)
-- **`preview`** starts the dev container and rebuilds `dist/` whenever you
-  save. Drafts show up, marked `[draft]`. Bad front matter fails the rebuild
-  right there in the terminal.
+- **`preview`** starts a local server on `localhost:3000` and rebuilds `dist/`
+  whenever you save. Drafts show up, marked `[draft]`. Bad front matter fails
+  the rebuild right there in the terminal.
 - **`publish`** takes the newest draft (or the one you name), sets its date
   to today and moves it to `posts/YYYY-MM-DD-slug.md`. Then it builds as a
-  check, commits `post: <title>`, pushes, waits for CI to build the image,
-  runs that exact image on the VPS and waits until the site reports the new
-  commit. It ends by printing the post's URL. The URL is `/writing/<slug>/`.
+  check, commits `post: <title>`, pushes to `main`, waits for GitHub Actions to
+  deploy to GitHub Pages and waits until the site reports the new commit. It
+  ends by printing the post's URL. The URL is `/writing/<slug>/`.
 
 Other commands:
 
-| command                | does                                                         |
-|------------------------|--------------------------------------------------------------|
-| `bin/site deploy`      | ship whatever is on `main` (after editing a post, CSS, ...)  |
-| `bin/site deploy <sha>`| ship a specific commit                                       |
-| `bin/site rollback`    | go back to the previous deploy; run it again to undo         |
-| `bin/site status`      | local vs pushed vs built vs live, and how many drafts        |
+| command             | does                                                            |
+|---------------------|-----------------------------------------------------------------|
+| `bin/site deploy`   | wait for the latest `main` push to deploy and check it's live   |
+| `bin/site rollback` | revert `HEAD` on `main` and deploy; run it again to undo        |
+| `bin/site status`   | local vs pushed vs built vs live, and how many drafts           |
 
-To edit a published post: change the file in `posts/`, commit, push, then
-`bin/site deploy`.
+To edit a published post: change the file in `posts/`, commit and push (it
+deploys automatically; `bin/site deploy` waits until it's live).
 
 ## Front matter
 

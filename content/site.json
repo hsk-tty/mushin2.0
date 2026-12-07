@@ -1,6 +1,6 @@
 {
   "page": "HUGO(1)",
-  "domain": "hugokatzer.tech",
+  "domain": "hugo-sk.com",
   "handle": "hugo",
   "name": "Hugo Sokołowski-Katzer",
   "tagline": "IT support on the way to Linux sysadmin and infrastructure.",
@@ -144,7 +144,7 @@
   "projects": [
     {"name": "jadid-halghe", "href": "https://github.com/RAGNAROS-HS/Jadid_Halghe", "desc": "Reinforcement-learning agents for an agar.io clone.", "state": "active"},
     {"name": "simurgh", "href": "https://github.com/RAGNAROS-HS/Simurgh", "desc": "Chess impossibility recognition with a ResNet-20.", "state": "complete"},
-    {"name": "mushin", "href": "https://github.com/RAGNAROS-HS/mushin2.0", "desc": "This very website: static files, nginx, Docker, a VPS.", "state": "active"},
+    {"name": "mushin", "href": "https://github.com/RAGNAROS-HS/mushin2.0", "desc": "This very website: static files, Python, GitHub Pages.", "state": "active"},
     {"name": "zamin", "href": "https://github.com/RAGNAROS-HS/Zamin", "desc": "ML algorithms written from scratch.", "state": "active"},
     {"name": "tosach", "href": "https://github.com/RAGNAROS-HS/Tosach", "desc": "Scene text recognition with a CRNN.", "state": "limbo"},
     {"name": "himantes", "href": "https://github.com/RAGNAROS-HS/Himantes", "desc": "Pokémon type classifier and generator.", "state": "abandoned"},

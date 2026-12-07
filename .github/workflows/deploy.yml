@@ -1,13 +1,18 @@
-name: Build and push
+name: Build and deploy
 
-# Every push: check that the site builds, so a broken post fails here and
-# not on the VPS. Pushes to main also build the image and push it to GHCR as
-# :<sha> and :latest; bin/site deploy then runs that exact :<sha> on the VPS.
+# Every push and PR: check that the site builds, so a broken post fails here.
+# Pushes to main (and manual runs) also deploy dist/ to GitHub Pages.
 on:
   push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -16,47 +21,27 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build the site
+        env:
+          GIT_SHA: ${{ github.sha }}
         run: python3 bin/build.py
 
-  build:
-    needs: check
-    if: github.ref == 'refs/heads/main'
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      packages: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Lowercase repository name
-        id: repo
-        run: echo "name=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          build-args: GIT_SHA=${{ github.sha }}
-          tags: |
-            ghcr.io/${{ steps.repo.outputs.name }}:${{ github.sha }}
-            ghcr.io/${{ steps.repo.outputs.name }}:latest
-
-      # Keep the last 20 images: plenty to roll back to, without keeping
-      # every build forever.
-      - name: Prune old images
-        # Housekeeping only: never let it fail a deploy.
-        continue-on-error: true
-        uses: actions/delete-package-versions@v5
-        with:
-          package-name: mushin2.0
-          package-type: container
-          min-versions-to-keep: 20
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

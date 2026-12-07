@@ -1,4 +1,4 @@
-/* hugokatzer.tech: the theme toggle, the writing expander, and less/vim keys
+/* hugo-sk.com: the theme toggle, the writing expander, and less/vim keys
    (press ? on any page). The site works without any of this. */
 (function () {
   "use strict";

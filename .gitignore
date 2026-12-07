@@ -1,4 +1,4 @@
-# bin/build.py output; rebuilt in the Docker image
+# bin/build.py output; built in CI for GitHub Pages
 /dist/
 # unpublished posts: bin/site new writes here, bin/site publish moves them to posts/
 /drafts/

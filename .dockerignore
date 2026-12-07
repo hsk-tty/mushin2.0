@@ -1,9 +1,0 @@
-.git
-.gitignore
-*.dc.html
-support.js
-README.md
-compose.yaml
-dist
-drafts
-.dist-stage
