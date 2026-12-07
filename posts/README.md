@@ -1,6 +1,7 @@
 # Writing a post
 
-Three commands, run from the repo root on `main`:
+Three commands. `bin/site` finds the repo root itself, so you can run it from
+any directory inside the repo. Only `publish` needs you on `main`:
 
 ```sh
 bin/site new "Why I broke my LVM on purpose" linux rhcsa   # start a draft, opens $EDITOR
@@ -8,7 +9,8 @@ bin/site preview                                           # localhost:3000, reb
 bin/site publish                                           # commit, push, deploy, check it's live
 ```
 
-- **`new`** writes `drafts/why-i-broke-my-lvm-on-purpose.md`. `drafts/` is
+- **`new`** writes `drafts/why-i-broke-my-lvm-on-purpose.md` from
+  `_template.md` and opens it in `$VISUAL`, `$EDITOR` or `nano`. `drafts/` is
   git-ignored, so nothing you write there reaches the public repo until you
   publish it. (It also means a draft lives only on this machine.)
 - **`preview`** starts a local server on `localhost:3000` and rebuilds `dist/`
@@ -18,7 +20,10 @@ bin/site publish                                           # commit, push, deplo
   to today and moves it to `posts/YYYY-MM-DD-slug.md`. Then it builds as a
   check, commits `post: <title>`, pushes to `main`, waits for GitHub Actions to
   deploy to GitHub Pages and waits until the site reports the new commit. It
-  ends by printing the post's URL. The URL is `/writing/<slug>/`.
+  ends by printing the post's URL, which is `/writing/<slug>/`. It refuses to
+  start if tracked files have uncommitted changes, or if `main` can't
+  fast-forward to `origin/main`. If the build fails, the draft stays where it
+  was.
 
 Other commands:
 
@@ -44,8 +49,7 @@ Any other field is a build error, so typos don't go unnoticed.
 
 ## The body
 
-Plain Markdown: paragraphs, `##` headings (each one is a stop for the `h`/`l`
-keys and gets a linkable id), `-`/`1.` lists, `**bold**`, `*italic*`,
+Plain Markdown: paragraphs, headings, `-`/`1.` lists, `**bold**`, `*italic*`,
 `` `code` ``, links, images, `---` rules, and fenced code for commands and
 output:
 
@@ -53,6 +57,10 @@ output:
     $ systemctl --failed
     0 loaded units listed.
     ```
+
+The post title is the page's only `h1`, so `#` and `##` both make a section
+heading. Those headings are the stops for the `h`/`l` keys. `###` and `####`
+make smaller subheadings. Every heading gets a linkable id made from its text.
 
 A quote starting with `NOTE:`, `WARNING:` or `TIP:` becomes a boxed callout,
 the way a man page sets off NOTES:
