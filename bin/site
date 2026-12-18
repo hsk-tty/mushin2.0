@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# bin/site: write, preview, publish and deploy hugo-sk.com.
+# bin/site: preview and deploy hugo-sk.com.
 #
-#   bin/site new "Title" [tag ...]   start a draft in drafts/ (git-ignored) and open it
-#   bin/site preview                 localhost:3000 with drafts, rebuilt on every save
-#   bin/site publish [drafts/x.md]   date it today, move it to posts/, commit, push, check it's live
+#   bin/site preview                 localhost:3000, rebuilt on every save
 #   bin/site deploy                  wait for GitHub Pages to deploy main and check it's live
 #   bin/site rollback                revert HEAD on main and deploy (run again to undo)
 #   bin/site status                  what's local, pushed, built and live
@@ -21,87 +19,15 @@ die() { printf 'site: %s\n' "$*" >&2; exit 1; }
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null 2>&1 || die "needs '$1' on PATH"; }
 
-slugify() {
-  local s
-  s=$(printf '%s' "$1" | iconv -f utf-8 -t ascii//TRANSLIT 2>/dev/null) || s=$1
-  printf '%s' "$s" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
-}
-
-usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; }
-
-# ------------------------------------------------------------------- new
-
-cmd_new() {
-  [ $# -ge 1 ] || die 'usage: bin/site new "Title" [tag ...]'
-  local title=$1; shift
-  local slug; slug=$(slugify "$title")
-  [ -n "$slug" ] || die "can't make a file name from: $title"
-  local file="drafts/$slug.md"
-  [ -e "$file" ] && die "$file already exists"
-  compgen -G "posts/*-$slug.md" >/dev/null && die "a published post already uses the name '$slug'"
-
-  local tags="" t
-  for t in "$@"; do tags+="${tags:+, }$(slugify "$t")"; done
-
-  mkdir -p drafts
-  {
-    printf -- '---\ntitle: %s\ndate: %s\ntags: [%s]\n' "$title" "$(date +%F)" "$tags"
-    printf -- '# summary: one line for the feed and link previews (defaults to the first paragraph)\n---\n'
-    awk 'n >= 2 { print } /^---$/ { n++ }' posts/_template.md   # the template's body
-  } > "$file"
-  say "started $file"
-  if [ -t 0 ] && [ -t 1 ]; then
-    "${VISUAL:-${EDITOR:-nano}}" "$file"
-  fi
-  echo "preview it with: bin/site preview    publish it with: bin/site publish"
-}
+usage() { sed -n '2,9s/^# \{0,1\}//p' "$0"; }
 
 # --------------------------------------------------------------- preview
 
 cmd_preview() {
   local port=${PORT:-3000}
-  python3 bin/build.py --drafts          # fail now rather than on an empty page
-  say "preview on http://localhost:$port (drafts included); rebuilds on save, ctrl-c to stop"
-  exec python3 bin/build.py --drafts --watch --serve
-}
-
-# --------------------------------------------------------------- publish
-
-cmd_publish() {
-  need git
-  local branch; branch=$(git symbolic-ref --short -q HEAD || echo detached)
-  [ "$branch" = main ] || die "publish from main (you're on $branch)"
-  [ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit or stash your other changes first"
-
-  local file=${1:-}
-  if [ -z "$file" ]; then
-    file=$(ls -t drafts/*.md 2>/dev/null | head -n 1 || true)
-    [ -n "$file" ] || die 'no drafts; start one with: bin/site new "Title"'
-  fi
-  [ -f "$file" ] || die "no such file: $file"
-  [ "$(cd "$(dirname "$file")" && pwd)" = "$ROOT/drafts" ] || die "publish takes a file from drafts/"
-
-  git fetch -q origin main
-  git merge -q --ff-only origin/main 2>/dev/null || die "main has diverged from origin/main; sort that out first"
-
-  local today slug title dest
-  today=$(date +%F)
-  slug=$(basename "$file" .md)
-  title=$(sed -n 's/^title:[[:space:]]*//p' "$file" | head -n 1)
-  dest="posts/$today-$slug.md"
-  [ -e "$dest" ] && die "$dest already exists"
-
-  sed "0,/^date:.*/s//date: $today/" "$file" > "$dest"
-  if ! python3 bin/build.py >/dev/null; then
-    rm -f "$dest"
-    die "the build failed (above); $file is untouched"
-  fi
-  git add "$dest"
-  git commit -q -m "post: $title"
-  git push -q origin main || die "push failed; the post is committed locally. Fix it, then: git push && bin/site deploy"
-  rm "$file"
-  say "published $dest"
-  cmd_deploy "$(git rev-parse HEAD)" "$URL/writing/$slug/"
+  python3 bin/build.py                   # fail now rather than on an empty page
+  say "preview on http://localhost:$port; rebuilds on save, ctrl-c to stop"
+  exec python3 bin/build.py --watch --serve
 }
 
 # ---------------------------------------------------------------- deploy
@@ -172,15 +98,12 @@ cmd_status() {
   printf 'origin  %s main\n' "$(git rev-parse --short origin/main)"
   printf 'ci      %s\n' "${ci:-?}"
   printf 'live    %s  %s\n' "${live:-? (no version.txt yet)}" "$URL"
-  printf 'drafts  %s\n' "$(compgen -G 'drafts/*.md' | wc -l)"
 }
 
 # ------------------------------------------------------------------ main
 
 case ${1:-} in
-  new)      shift; cmd_new "$@" ;;
   preview)  shift; cmd_preview "$@" ;;
-  publish)  shift; cmd_publish "$@" ;;
   deploy)   shift; cmd_deploy "$@" ;;
   rollback) shift; cmd_rollback "$@" ;;
   status)   shift; cmd_status "$@" ;;

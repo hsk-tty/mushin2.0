@@ -1,5 +1,5 @@
-/* hugo-sk.com: the theme toggle, the writing expander, and less/vim keys
-   (press ? on any page). The site works without any of this. */
+/* hugo-sk.com: the theme toggle and less/vim keys (press ? on any page).
+   The site works without any of this. */
 (function () {
   "use strict";
 
@@ -44,28 +44,10 @@
   else window.addEventListener("resize", measure);
   var topLine = function () { return bar.offsetHeight + 16; };
 
-  /* ------------------------------------------------- writing expander */
-
-  var list = $("writing-list");
-  var toggle = $("writing-toggle");
-  function expand(open) {
-    if (!list || !toggle) return;
-    list.classList.toggle("open", open);
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    // [--all] <-> [--latest]: only the flag's text changes.
-    toggle.querySelector("b").textContent = open ? "--latest" : "--all";
-    if (!toggle.dataset.more) toggle.dataset.more = toggle.getAttribute("aria-label");
-    toggle.setAttribute("aria-label", open ? toggle.dataset.less : toggle.dataset.more);
-  }
-  if (list && toggle) {
-    toggle.hidden = false;
-    toggle.addEventListener("click", function () { expand(!list.classList.contains("open")); });
-  }
-
   /* --------------------------------------------------------- sections */
 
   var headings = Array.prototype.slice.call(
-    document.querySelectorAll(".man-sec > .man-h, .art-head h1, .prose h2"));
+    document.querySelectorAll(".man-sec > .man-h"));
   headings.forEach(function (h) { if (!h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1"); });
 
   function go(h) {
@@ -224,12 +206,6 @@
         ranges.push(r);
       }
     }
-    // A match in a post row the expander has hidden: show the whole list.
-    if (list && !list.classList.contains("open") && ranges.some(function (r) {
-      var el = r.startContainer.parentElement;
-      return el && el.closest(".more");
-    })) expand(true);
-
     if (useHL) {
       hits = ranges;
       var all = new Highlight();
@@ -313,7 +289,6 @@
   /* -------------------------------------------------------------- keys */
 
   var pendingG = 0;
-  var follow = function (sel) { var a = document.querySelector(sel); if (a) window.location.href = a.href; };
 
   var actions = {
     j: function () { window.scrollBy({ top: 60, behavior: "auto" }); },
@@ -326,8 +301,6 @@
     "/": openSearch,
     n: function () { show(cur + 1); },
     N: function () { show(cur - 1); },
-    "]": function () { follow('a[rel="next"]'); },
-    "[": function () { follow('a[rel="prev"]'); },
     q: function () { if (body.dataset.home !== "./") window.location.href = body.dataset.home; },
     t: toggleTheme,
     "?": openKeys,

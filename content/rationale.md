@@ -1,8 +1,5 @@
----
-title: Why I moved from AI to Infrastructure
-date: 2026-11-25
-tags: [career, linux]
----
+### Why I moved from AI to Infrastructure
+
 I had begun studying AI because I saw during my stay at Swapfiets just how prevalent it was becoming, and since then, that same progression has become more and more apparent.
 
 At Swapfiets, I saw how so many people were reaching for AI for increasingly complex jobs. Customer service messages were being redirected to an in-house AI chatbot, the list goes on. Suffice it to say that at the time, I lacked a clear picture of what I wanted to do, and it was looking like AI was here to stay. Might as well hop on the bandwagon before it's too late.
